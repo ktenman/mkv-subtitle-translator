@@ -84,7 +84,7 @@ class TestTranslate:
 
         cmd = run.call_args.args[0]
         assert cmd[:2] == ["codex", "exec"]
-        assert cmd[cmd.index("-m") + 1] == "gpt-6.2-sol"
+        assert cmd[cmd.index("-m") + 1] == "gpt-6.2-astra"
         assert cmd[cmd.index("-c") + 1] == f"model_reasoning_effort={expected_effort}"
         assert run.call_args.kwargs["input"] == "system\n\nuser"
 
