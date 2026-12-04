@@ -338,19 +338,19 @@ class TestBatchTranslate:
 
 
 class TestParallelBatches:
-    def test_runs_five_calls_at_once_on_a_cli_backend(self, mocker):
+    def test_runs_six_calls_at_once_on_a_cli_backend(self, mocker):
         translator = OpenRouterTranslator("", "codex")
-        subtitles = [Subtitle(index=str(i), timestamp="t", text="Hi") for i in range(1, 6)]
-        barrier = threading.Barrier(5)
+        subtitles = [Subtitle(index=str(i), timestamp="t", text="Hi") for i in range(1, 7)]
+        barrier = threading.Barrier(6)
 
         def translate(system, user, **kwargs):
-            barrier.wait(timeout=5)  # breaks unless all five are in flight together
-            return "\n".join(f"[{i}] Tere" for i in range(1, 6)), 0, 0
+            barrier.wait(timeout=5)  # breaks unless all six are in flight together
+            return "\n".join(f"[{i}] Tere" for i in range(1, 7)), 0, 0
 
         mocker.patch.object(translator.client, "translate", side_effect=translate)
         translator.translate_subtitles(subtitles, chunk_size=1)
 
-        assert translator.stats.completed == 5
+        assert translator.stats.completed == 6
 
     def test_calls_the_api_one_at_a_time(self, mocker):
         translator = OpenRouterTranslator("dummy-key", "gpt-5.4")

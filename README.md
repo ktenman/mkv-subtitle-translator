@@ -398,7 +398,7 @@ Try this if calls keep timing out or come back with lines missing. This only cha
 mkv-subtitle-translator -f episode.mkv --model gpt-5-mini --api-key YOUR_KEY --max-workers 4
 ```
 
-This only applies to line-by-line models, so lower it if OpenRouter limits your requests. `codex` and `claude` always make five calls at once, and the other batch models make one at a time.
+This only applies to line-by-line models, so lower it if OpenRouter limits your requests. `codex` and `claude` always make six calls at once, and the other batch models make one at a time.
 
 ## How it works
 
@@ -406,7 +406,7 @@ A video goes through six steps. A plain `.srt` skips the first and the last. [Li
 
 1. **Extract.** Tries every subtitle track except Estonian ones and picks the largest English one without captions for the hearing impaired, then saves it as `episode.extracted.srt`. If there is none, it takes an English SDH track, then the largest other text track.
 2. **Term sheet.** One call reads the whole file and writes [the term sheet](#the-term-sheet). Later runs reuse it. Related: [Fix a name everywhere](#fix-a-name-everywhere), [Keep a series consistent](#keep-a-series-consistent).
-3. **Translate.** Each call gets one batch, the term sheet and the five subtitles on each side of the batch. `codex` and `claude` send 200 subtitles a call, five calls at a time. OpenRouter models send 50 a call, one at a time. Related: [Smaller batches](#smaller-batches), [Change the Codex effort](#change-the-codex-effort).
+3. **Translate.** Each call gets one batch, the term sheet and the five subtitles on each side of the batch. `codex` and `claude` send 200 subtitles a call, six calls at a time. OpenRouter models send 50 a call, one at a time. Related: [Smaller batches](#smaller-batches), [Change the Codex effort](#change-the-codex-effort).
 4. **Write.** Saves `episode.et.srt` as UTF-8 with a BOM. The tool places the line breaks itself from the English layout, keeping lines to 42 characters where it can, and straightens curly double quotes. Related: [The result](#the-result).
 5. **Error check.** One more pass reads the English and the Estonian and corrects real errors only: wrong meaning, a name or term that differs from the term sheet, the wrong sina or teie, and grammar or spelling. It leaves correct lines alone, saves its corrections and prints each change, like this:
 

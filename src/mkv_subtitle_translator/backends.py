@@ -18,7 +18,7 @@ DEFAULT_EFFORT = "max"
 # payload, and takes 10s+, so translate in far bigger batches than the API path.
 DEFAULT_BATCH_SIZE = 200
 API_CHUNK_SIZE = 50
-CLI_WORKERS = 5
+CLI_WORKERS = 6
 
 CLAUDE_MODEL = "claude"
 CLAUDE_EFFORT = "max"
