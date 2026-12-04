@@ -313,7 +313,7 @@ Preserve any formatting or emphasis from the original."""
         return subtitles
 
     def _run_batches(self, batches: list[list[Subtitle]], call: Callable, finish: Callable) -> None:
-        """Run call(number, batch) on workers, 5 at a time on a CLI backend, and
+        """Run call(number, batch) on workers, 6 at a time on a CLI backend, and
         finish(number, batch, future) here. Only this thread touches self.stats.
         Any exception, Ctrl+C included, cancels what has not started."""
         workers = CLI_WORKERS if uses_cli(self.model) else 1
