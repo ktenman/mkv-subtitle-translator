@@ -79,6 +79,8 @@ episode.et.terms.md     the term sheet
 
 An `episode.et.unchecked` file means the error check has not finished. [Run the same command again](#finish-a-stopped-check) to finish it.
 
+An `episode.et.part` file holds the batches of a translation that did not finish. [Run the same command again](#when-something-goes-wrong) to translate only the rest.
+
 To watch it, turn on the subtitle track called **Estonian (Translated)** in your player.
 
 ### The term sheet
@@ -436,7 +438,7 @@ The counter moves when a batch finishes, so it can sit at 0% for minutes. A runn
 
 You can always run the same command again. Finished files are not translated twice.
 
-- **More than 1% of the subtitles failed:** no `.et.srt` is written, so the next run tries that file again.
+- **More than 1% of the subtitles failed:** no `.et.srt` is written, so the next run tries that file again. The batches that finished are kept in `episode.et.part`, and the next run sends only the subtitles that failed. Delete that file to translate them all again.
 - **1% or fewer failed:** the `.et.srt` is written and those lines stay in English. `Failed:` in the summary shows how many. The next run skips the file, so use [`--force`](#translate-again) to translate it again.
 - **Every model ran out of credits:** the run stops. Files already finished are kept, and the next run picks up where it stopped and merges any video still waiting.
 - **The error check stopped or failed:** nothing is lost, because the `.et.srt` is saved before the check starts. The next run [finishes the check](#finish-a-stopped-check).

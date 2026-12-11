@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 import threading
 import time
@@ -590,6 +591,47 @@ class TestEnglishNeverPassesAsEstonian:
             translator.translate_file(_cues(200), str(out), source_name="show.srt")
 
         assert not out.exists()
+
+
+class TestRerunAfterAFailedBatch:
+    def test_sends_only_the_batch_that_failed(self, mocker, tmp_path):
+        out = tmp_path / "show.et.srt"
+        first = OpenRouterTranslator("", "codex")
+        working = _backend()
+
+        def translate(system, user, **kwargs):
+            if system == BATCH_SYSTEM_PROMPT and "translation.\n\n[3] Line 3\n" in user:
+                raise RuntimeError("claude timed out after 60m waiting for a response")
+            return working(system, user, **kwargs)
+
+        mocker.patch.object(first.client, "translate", side_effect=translate)
+        with pytest.raises(TranslationFailed, match="next run translates only these 2"):
+            first.translate_file(_cues(6), str(out), source_name="show.srt", chunk_size=2)
+
+        second = OpenRouterTranslator("", "codex")
+        rerun = mocker.patch.object(second.client, "translate", side_effect=_backend())
+        second.translate_file(_cues(6), str(out), source_name="show.srt", chunk_size=2)
+
+        sent = [c.args[1] for c in rerun.call_args_list if c.args[0] == BATCH_SYSTEM_PROMPT]
+        assert len(sent) == 1
+        assert "translation.\n\n[3] Line 3\n[4] Line 4\n" in sent[0]
+        assert "earlier subtitles:\n[1] Line 1\n[2] Line 2" in sent[0]
+        assert out.read_text(encoding="utf-8-sig").count("Tere") == 6
+        assert not (tmp_path / "show.et.part").exists()
+
+    def test_a_line_whose_english_changed_is_translated_again(self, mocker, tmp_path):
+        out = tmp_path / "show.et.srt"
+        saved = {"1": ["Line 1", "Vana"], "2": ["Other English", "Vana"]}
+        (tmp_path / "show.et.part").write_text(json.dumps(saved), encoding="utf-8")
+        translator = OpenRouterTranslator("", "codex")
+        translate = mocker.patch.object(translator.client, "translate", side_effect=_backend())
+
+        translator.translate_file(_cues(2), str(out), source_name="show.srt")
+
+        sent = [c.args[1] for c in translate.call_args_list if c.args[0] == BATCH_SYSTEM_PROMPT]
+        assert len(sent) == 1
+        assert "translation.\n\n[2] Line 2" in sent[0]
+        assert out.read_text(encoding="utf-8-sig").split("\n\n")[:2] == ["1\nt\nVana", "2\nt\nTere"]
 
 
 class TestTermSheet:
