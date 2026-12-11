@@ -73,7 +73,7 @@ def _translate(tmp_path, env, *args):
     return _run(tmp_path, env, CLI, "-f", str(srt), *args)
 
 
-@pytest.mark.parametrize("model", ["codex", "claude"])
+@pytest.mark.parametrize("model", ["codex", "claude", "fable"])
 def test_a_run_finishes_on_a_non_utf8_locale(tmp_path, model):
     result = _translate(tmp_path, ASCII_LOCALE, "--model", model)
 

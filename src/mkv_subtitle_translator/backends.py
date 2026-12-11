@@ -171,7 +171,8 @@ class ClaudeClient:
     overhead from ~34k tokens to ~6.5k.
     """
 
-    model_config = SUBTITLE_MODELS[CLAUDE_MODEL]
+    def __init__(self, model: str = CLAUDE_MODEL):
+        self.model_config = SUBTITLE_MODELS[model]
 
     def translate(
         self,
@@ -296,10 +297,11 @@ def build_chain(model: str = DEFAULT_MODEL, effort: str = DEFAULT_EFFORT, api_ke
     if not uses_cli(model):
         return OpenRouterClient(api_key, model)
 
+    backend = SUBTITLE_MODELS[model]["backend"]
     chain = []
-    if SUBTITLE_MODELS[model]["backend"] == "codex":
+    if backend == "codex":
         chain.append(CodexClient(model, effort))
-    chain.append(ClaudeClient())
+    chain.append(ClaudeClient(model if backend == "claude" else CLAUDE_MODEL))
     if api_key:
         chain.append(OpenRouterClient(api_key, API_FALLBACK_MODEL))
     return FallbackClient(chain)

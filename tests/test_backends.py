@@ -253,10 +253,19 @@ class TestClaudeTranslate:
 
         cmd = run.call_args.args[0]
         assert cmd[:2] == ["claude", "-p"]
-        assert cmd[cmd.index("--model") + 1] == "opus"
+        assert cmd[cmd.index("--model") + 1] == "claude-opus-5-5"
         assert cmd[cmd.index("--effort") + 1] == "max"
         assert cmd[cmd.index("--system-prompt") + 1] == b"system"
         assert run.call_args.kwargs["input"] == "user"
+
+    def test_fable_runs_fable(self, mocker):
+        run = mocker.patch(
+            "mkv_subtitle_translator.backends.subprocess.run", side_effect=_fake_claude_run()
+        )
+        ClaudeClient("fable").translate("system", "user")
+
+        cmd = run.call_args.args[0]
+        assert cmd[cmd.index("--model") + 1] == "claude-fable-5-2"
 
     def test_error_result_raises(self, mocker):
         mocker.patch(
@@ -422,6 +431,10 @@ class TestBuildChain:
     def test_claude_model_starts_at_claude(self):
         chain = build_chain("claude", "high", "")
         assert [type(c).__name__ for c in chain.clients] == ["ClaudeClient"]
+
+    def test_fable_model_starts_at_fable(self):
+        chain = build_chain("fable", "high", "")
+        assert [c.model_config["id"] for c in chain.clients] == ["claude-fable-5-2"]
 
     def test_openrouter_model_is_used_directly(self):
         assert type(build_chain("gpt-5.4", "high", "sk-key")).__name__ == "OpenRouterClient"

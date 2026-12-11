@@ -146,7 +146,7 @@ mkv-subtitle-translator [PATH] [OPTIONS]
 | `--api-key KEY` | Your OpenRouter key, if `OPENROUTER_API_KEY` is not set | | [Use OpenRouter](#use-openrouter) |
 | `--list-models` | List the models and their prices, then stop | | [See the models](#see-the-models) |
 | `--estimate FILE` | Show what a `.mkv` or `.srt` would cost, then stop | | [See what a file costs](#see-what-a-file-costs) |
-| `--chunk-size N` | How many subtitles go in each translation call | 200 on `codex` and `claude`, 50 otherwise | [Smaller batches](#smaller-batches) |
+| `--chunk-size N` | How many subtitles go in each translation call | 200 on `codex`, `claude` and `fable`, 50 otherwise | [Smaller batches](#smaller-batches) |
 | `--max-workers N` | How many calls run at once on [line-by-line models](#models). Other models ignore it | 8 | [Parallel calls](#parallel-calls) |
 | `--help` | Show this list in the terminal | | |
 
@@ -292,7 +292,7 @@ codex  ->  claude  ->  OpenRouter (gpt-5.6-sol)
 The run tells you when it switches:
 
 ```text
-Out of credits - switching to Opus 5 (Claude Code CLI)
+Out of credits - switching to Opus 5.5 (Claude Code CLI)
 ```
 
 The `claude` step uses the `claude` CLI, on your Claude subscription. The OpenRouter step only happens if a key is set, with `--api-key` or `OPENROUTER_API_KEY`, and it costs money per token.
@@ -301,10 +301,10 @@ The model decides how much of the process runs:
 
 | Models | What runs |
 |---|---|
-| `codex`, `claude`, `gpt-5.6-sol`, `gpt-5.5`, `gpt-5.4`, `gemini-pro` | All of it: the term sheet, `--reference`, batches and the error check |
+| `codex`, `claude`, `fable`, `gpt-5.6-sol`, `gpt-5.5`, `gpt-5.4`, `gemini-pro` | All of it: the term sheet, `--reference`, batches and the error check |
 | Every other model | Line by line: one call per subtitle with a small glossary, and no term sheet, `--reference` or error check |
 
-Every model except `codex` and `claude` needs an [OpenRouter key](https://openrouter.ai/keys).
+Every model except `codex`, `claude` and `fable` needs an [OpenRouter key](https://openrouter.ai/keys).
 
 ### Start on Claude
 
@@ -312,7 +312,7 @@ Every model except `codex` and `claude` needs an [OpenRouter key](https://openro
 mkv-subtitle-translator -f episode.mkv --model claude
 ```
 
-This skips `codex`. OpenRouter can still take over if a key is set.
+This skips `codex` and runs Opus 5.5. Use `--model fable` for Fable 5.2. OpenRouter can still take over if a key is set.
 
 ### Use OpenRouter
 
@@ -334,7 +334,7 @@ When you pick an OpenRouter model, only that model runs. There is no fallback.
 mkv-subtitle-translator -f episode.mkv --effort high
 ```
 
-The default is `max`. In a test, `ultra` gave nothing over `max`. This only changes `codex`, and its term sheet always runs at `high`. `claude` always runs at `max`.
+The default is `max`. In a test, `ultra` gave nothing over `max`. This only changes `codex`, and its term sheet always runs at `high`. `claude` and `fable` always run at `max`.
 
 ### See the models
 
@@ -343,13 +343,14 @@ mkv-subtitle-translator --list-models
 ```
 
 ```text
-                                         PREMIUM
-┏━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ Key         ┃ Name                      ┃ $/1M tokens ┃ Best for                       ┃
-┡━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
-│ codex       │ GPT-6.2 Astra (Codex CLI) │       $0.00 │ films, drama, everything       │
-│ claude      │ Opus 5 (Claude Code CLI)  │       $0.00 │ films, drama, complex dialogue │
-│ gpt-5.6-sol │ GPT-5.6 Sol               │      $12.00 │ films, drama, everything       │
+                                          PREMIUM
+┏━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Key         ┃ Name                        ┃ $/1M tokens ┃ Best for                       ┃
+┡━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ codex       │ GPT-6.2 Astra (Codex CLI)   │       $0.00 │ films, drama, everything       │
+│ claude      │ Opus 5.5 (Claude Code CLI)  │       $0.00 │ films, drama, complex dialogue │
+│ fable       │ Fable 5.2 (Claude Code CLI) │       $0.00 │ films, drama, complex dialogue │
+│ gpt-5.6-sol │ GPT-5.6 Sol                 │      $12.00 │ films, drama, everything       │
 ...
 ```
 
@@ -375,12 +376,13 @@ Estimated cost: $1.5755
 ┡━━━━━━━━━━━━━━━╇━━━━━━━━━━━┩
 │ codex         │   $0.0000 │
 │ claude        │   $0.0000 │
+│ fable         │   $0.0000 │
 │ gpt-5.6-sol   │   $1.5755 │
 │ gpt-5.5       │   $4.0884 │
 ...
 ```
 
-`codex` and `claude` show $0 because they run on your subscription, not per token.
+`codex`, `claude` and `fable` show $0 because they run on your subscription, not per token.
 
 ### Smaller batches
 
