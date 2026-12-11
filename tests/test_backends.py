@@ -245,27 +245,21 @@ class TestClaudeTranslate:
 
         assert ClaudeClient().translate("system", "user") == ("Tere", 0, 0)
 
-    def test_passes_model_effort_and_system_prompt(self, mocker):
+    @pytest.mark.parametrize(
+        ("kwargs", "model_id"), [({}, "claude-opus-5-5"), ({"model": "fable"}, "claude-fable-5-2")]
+    )
+    def test_passes_model_effort_and_system_prompt(self, mocker, kwargs, model_id):
         run = mocker.patch(
             "mkv_subtitle_translator.backends.subprocess.run", side_effect=_fake_claude_run()
         )
-        ClaudeClient().translate("system", "user")
+        ClaudeClient(**kwargs).translate("system", "user")
 
         cmd = run.call_args.args[0]
         assert cmd[:2] == ["claude", "-p"]
-        assert cmd[cmd.index("--model") + 1] == "claude-opus-5-5"
+        assert cmd[cmd.index("--model") + 1] == model_id
         assert cmd[cmd.index("--effort") + 1] == "max"
         assert cmd[cmd.index("--system-prompt") + 1] == b"system"
         assert run.call_args.kwargs["input"] == "user"
-
-    def test_fable_runs_fable(self, mocker):
-        run = mocker.patch(
-            "mkv_subtitle_translator.backends.subprocess.run", side_effect=_fake_claude_run()
-        )
-        ClaudeClient("fable").translate("system", "user")
-
-        cmd = run.call_args.args[0]
-        assert cmd[cmd.index("--model") + 1] == "claude-fable-5-2"
 
     def test_error_result_raises(self, mocker):
         mocker.patch(

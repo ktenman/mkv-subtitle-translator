@@ -297,11 +297,10 @@ def build_chain(model: str = DEFAULT_MODEL, effort: str = DEFAULT_EFFORT, api_ke
     if not uses_cli(model):
         return OpenRouterClient(api_key, model)
 
-    backend = SUBTITLE_MODELS[model]["backend"]
-    chain = []
-    if backend == "codex":
-        chain.append(CodexClient(model, effort))
-    chain.append(ClaudeClient(model if backend == "claude" else CLAUDE_MODEL))
+    if SUBTITLE_MODELS[model]["backend"] == "codex":
+        chain = [CodexClient(model, effort), ClaudeClient()]
+    else:
+        chain = [ClaudeClient(model)]
     if api_key:
         chain.append(OpenRouterClient(api_key, API_FALLBACK_MODEL))
     return FallbackClient(chain)
