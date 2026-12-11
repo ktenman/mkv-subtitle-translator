@@ -3,6 +3,7 @@ from __future__ import annotations
 import concurrent.futures
 import contextlib
 import functools
+import json
 import os
 import re
 import threading
@@ -64,6 +65,27 @@ def terms_path(output_path: str) -> str:
 def unchecked_path(output_path: str) -> str:
     """Exists while a saved translation still needs its error check."""
     return output_path.removesuffix(".et.srt") + ".et.unchecked"
+
+
+def partial_path(output_path: str) -> str:
+    """Holds the batches a run finished until the whole translation is saved."""
+    return output_path.removesuffix(".et.srt") + ".et.part"
+
+
+def _load_part(path: Path, subtitles: list[Subtitle]) -> dict[str, list[str]]:
+    """Saved [English, Estonian] pairs, for the lines whose English is unchanged."""
+    if not path.exists():
+        return {}
+    english = {sub.index: sub.text for sub in subtitles}
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    return {index: pair for index, pair in saved.items() if english.get(index) == pair[0]}
+
+
+def _save_part(path: Path, kept: dict[str, list[str]]) -> None:
+    # Replaced whole, so a kill mid-write leaves the previous save.
+    temp = path.with_name(f"{path.name}.tmp")
+    temp.write_text(json.dumps(kept, ensure_ascii=False), encoding="utf-8")
+    os.replace(temp, path)
 
 
 def _read_text(path: str | Path) -> str:
@@ -298,6 +320,7 @@ Preserve any formatting or emphasis from the original."""
         *,
         source_name: str = "",
         term_sheet: str = "",
+        partial: Path | None = None,
     ) -> list[Subtitle]:
         """Translate subtitles in large batches using models with big context windows.
         Sends many subtitles per API call for massive speed improvement."""
@@ -309,7 +332,7 @@ Preserve any formatting or emphasis from the original."""
         print(f"Translating {len(subtitles)} subtitles in batches of {batch_size}")
         print(f"{'=' * 60}", flush=True)
 
-        self._translate_batches(subtitles, batch_size, source_name, term_sheet, max_output)
+        self._translate_batches(subtitles, batch_size, source_name, term_sheet, max_output, partial)
         return subtitles
 
     def _run_batches(self, batches: list[list[Subtitle]], call: Callable, finish: Callable) -> None:
@@ -341,8 +364,26 @@ Preserve any formatting or emphasis from the original."""
         source_name: str,
         term_sheet: str,
         max_output: int,
+        partial: Path | None = None,
     ) -> None:
-        batches = [subtitles[i : i + batch_size] for i in range(0, len(subtitles), batch_size)]
+        kept = _load_part(partial, subtitles) if partial else {}
+        for sub in subtitles:
+            if sub.index in kept:
+                sub.translated_text = kept[sub.index][1]
+        if kept:
+            self.stats.cached += len(kept)
+            print(
+                f"Kept {len(kept)} of {len(subtitles)} subtitles from the last run "
+                f"({partial.name}). Delete it to start over.",
+                flush=True,
+            )
+        # ponytail: what is left, in file order, so a batch can jump over kept lines when the
+        # batch size changed between runs. Split at the gaps if those seams read badly.
+        todo = [i for i, sub in enumerate(subtitles) if sub.index not in kept]
+        spans = [todo[i : i + batch_size] for i in range(0, len(todo), batch_size)]
+        batches = [[subtitles[i] for i in span] for span in spans]
+        if not batches:
+            return
 
         limits = char_limits(subtitles)
 
@@ -353,8 +394,8 @@ Preserve any formatting or emphasis from the original."""
                 len(batch),
                 self.client.model_config["name"],
             )
-            start = (number - 1) * batch_size
-            end = start + len(batch)
+            start = spans[number - 1][0]
+            end = spans[number - 1][-1] + 1
             user_prompt = batch_prompt(
                 source_name,
                 term_sheet,
@@ -385,6 +426,7 @@ Preserve any formatting or emphasis from the original."""
                 for sub in batch:
                     if translations.get(sub.index):
                         sub.translated_text = translations[sub.index]
+                        kept[sub.index] = [sub.text, sub.translated_text]
                         self.stats.completed += 1
                     else:
                         # Fallback: keep original
@@ -408,8 +450,10 @@ Preserve any formatting or emphasis from the original."""
                 self.stats.completed - completed_before,
                 self.stats.failed - failed_before,
             )
+            if partial and self.stats.completed > completed_before:
+                _save_part(partial, kept)
 
-        with BatchProgress(total=len(subtitles), batches=len(batches)) as progress:
+        with BatchProgress(total=len(todo), batches=len(batches)) as progress:
             self._run_batches(batches, call, finish)
 
     def _chunk_size(self, chunk_size: int | None) -> int:
@@ -572,6 +616,7 @@ Preserve any formatting or emphasis from the original."""
         marker = Path(unchecked_path(output_path))
         with contextlib.suppress(FileNotFoundError):
             marker.stat()
+        partial = Path(partial_path(output_path))
 
         if references and not self.client.model_config.get("supports_batch"):
             print("--reference needs a batch model and was ignored")
@@ -594,16 +639,28 @@ Preserve any formatting or emphasis from the original."""
             self.stats.cached = len(subtitles)
         else:
             self.translate_subtitles(
-                subtitles, chunk_size, max_workers, source_name=source_name, term_sheet=term_sheet
+                subtitles,
+                chunk_size,
+                max_workers,
+                source_name=source_name,
+                term_sheet=term_sheet,
+                partial=partial if batch_mode else None,
             )
             # The next run skips a file that exists, so only a finished one may be written.
             if self.stats.failed > len(subtitles) * MAX_FAILED_SHARE:
+                rest = ""
+                if batch_mode and partial.exists():
+                    rest = (
+                        f". The rest is saved in {partial.name}, "
+                        f"so the next run translates only these {self.stats.failed}"
+                    )
                 raise TranslationFailed(
-                    f"{self.stats.failed} of {len(subtitles)} subtitles were not translated"
+                    f"{self.stats.failed} of {len(subtitles)} subtitles were not translated{rest}"
                 )
             if batch_mode:
                 marker.touch()
             self.write_srt(subtitles, output_path)
+            partial.unlink(missing_ok=True)
         if batch_mode and self._check_errors(subtitles, output_path, source_name, term_sheet):
             marker.unlink(missing_ok=True)
         self._print_reading_speed(subtitles, output_path)
@@ -634,6 +691,7 @@ Preserve any formatting or emphasis from the original."""
         *,
         source_name: str = "",
         term_sheet: str = "",
+        partial: Path | None = None,
     ) -> list[Subtitle]:
         """Translate subtitles - uses batch mode for large-context models"""
         chunk_size = self._chunk_size(chunk_size)
@@ -641,7 +699,11 @@ Preserve any formatting or emphasis from the original."""
         # Auto-detect batch mode for models that support it
         if self.client.model_config.get("supports_batch"):
             return self._batch_translate(
-                subtitles, batch_size=chunk_size, source_name=source_name, term_sheet=term_sheet
+                subtitles,
+                batch_size=chunk_size,
+                source_name=source_name,
+                term_sheet=term_sheet,
+                partial=partial,
             )
 
         # Split into chunks
