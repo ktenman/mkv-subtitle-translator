@@ -23,7 +23,7 @@ CLI_WORKERS = 5
 CLAUDE_MODEL = "claude"
 CLAUDE_EFFORT = "max"
 API_FALLBACK_MODEL = "gpt-5.6-sol"
-TIMEOUT = 1800.0
+TIMEOUT = 3600.0
 
 CODEX_INSTALL_HINT = "codex CLI not found on PATH. Install: npm install -g @openai/codex"
 CLAUDE_INSTALL_HINT = "claude CLI not found on PATH. See https://claude.com/claude-code"

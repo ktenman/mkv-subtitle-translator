@@ -427,7 +427,7 @@ While calls are running, the terminal shows which batches have started and how l
 
 ```text
 Batch 1/5: subtitles 1-200 (200 subtitles) | GPT-6.2 Astra (Codex CLI)
-Translating:   0%|          | 0/964, 0/5 batches done, 5 running | 01:05 elapsed | Waiting for Codex response (max effort; timeout 30m per call)
+Translating:   0%|          | 0/964, 0/5 batches done, 5 running | 01:05 elapsed | Waiting for Codex response (max effort; timeout 60m per call)
 ```
 
 The counter moves when a batch finishes, so it can sit at 0% for minutes. A running timer means the tool is still waiting for the model. It does not show how far the model has got. If you send the output to a log file, you get a plain status line every 15 seconds instead.
