@@ -54,15 +54,15 @@ class TestTranslate:
         assert result == ("Tere", 0, 0)
         assert len(at_launch) == 1
         assert "Waiting for Codex" in at_launch[0]
-        assert "high" in at_launch[0] and "30m" in at_launch[0]
+        assert "high" in at_launch[0] and "60m" in at_launch[0]
 
     def test_timeout_message_is_concise_and_omits_the_prompt(self, mocker):
         mocker.patch(
             "mkv_subtitle_translator.backends.subprocess.run",
-            side_effect=subprocess.TimeoutExpired(["codex", "private prompt"], 1800),
+            side_effect=subprocess.TimeoutExpired(["codex", "private prompt"], 3600),
         )
 
-        with pytest.raises(RuntimeError, match="codex timed out after 30m") as exc:
+        with pytest.raises(RuntimeError, match="codex timed out after 60m") as exc:
             CodexClient().translate("system", "user")
 
         assert "private prompt" not in str(exc.value)
@@ -236,7 +236,7 @@ class TestClaudeTranslate:
             0,
         )
         assert len(at_launch) == 1
-        assert "Waiting for Claude" in at_launch[0] and "30m" in at_launch[0]
+        assert "Waiting for Claude" in at_launch[0] and "60m" in at_launch[0]
 
     def test_returns_result_field(self, mocker):
         mocker.patch(
